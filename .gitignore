@@ -1,0 +1,29 @@
+# Credenciales y configuraciones locales
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Visual Studio Code
+.vscode/
+
+# Archivos temporales
+*.tmp
+*.log
+~$*
+
+# Archivos del sistema operativoel 
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Archivos locales de SQL Server
+*.mdf
+*.ldf
+*.bak
