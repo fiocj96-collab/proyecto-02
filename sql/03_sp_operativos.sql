@@ -6,15 +6,17 @@ GO
 -- Marca
 
 -- InsertarMarca
+
 CREATE PROCEDURE InsertarMarca
     @Nombre NVARCHAR(100),
     @Descripcion NVARCHAR(250) = NULL,
-    @IdMarca INT OUTPUT
+    @IdMarca INT OUTPUT,
+    @FechaRegistro DATETIME2(0) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
-    INSERT INTO Marca (Nombre, Descripcion)
-    VALUES (@Nombre, @Descripcion);
+    INSERT INTO Marca (Nombre, Descripcion, FechaRegistro)
+    VALUES (@Nombre, @Descripcion, ISNULL(@FechaRegistro, SYSDATETIME()));
     SET @IdMarca = SCOPE_IDENTITY();
 END;
 GO
@@ -65,15 +67,17 @@ GO
 -- Categoria
 
 -- InsertarCategoria
+
 CREATE PROCEDURE InsertarCategoria
     @Nombre NVARCHAR(100),
     @Descripcion NVARCHAR(250) = NULL,
-    @IdCategoria INT OUTPUT
+    @IdCategoria INT OUTPUT,
+    @FechaRegistro DATETIME2(0) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
-    INSERT INTO Categoria (Nombre, Descripcion)
-    VALUES (@Nombre, @Descripcion);
+    INSERT INTO Categoria (Nombre, Descripcion, FechaRegistro)
+    VALUES (@Nombre, @Descripcion, ISNULL(@FechaRegistro, SYSDATETIME()));
     SET @IdCategoria = SCOPE_IDENTITY();
 END;
 GO
@@ -124,6 +128,7 @@ GO
 -- Producto
 
 -- InsertarProducto
+
 CREATE PROCEDURE InsertarProducto
     @IdMarca INT,
     @IdCategoria INT,
@@ -133,7 +138,8 @@ CREATE PROCEDURE InsertarProducto
     @CostoUnitario DECIMAL(12,2),
     @Descripcion NVARCHAR(500) = NULL,
     @StockMinimo INT = 0,
-    @IdProducto INT OUTPUT
+    @IdProducto INT OUTPUT,
+    @FechaRegistro DATETIME2(0) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -144,10 +150,10 @@ BEGIN
             THROW 50001, N'Marca no disponible.', 1;
         IF NOT EXISTS (SELECT 1 FROM Categoria WITH (UPDLOCK, HOLDLOCK) WHERE IdCategoria = @IdCategoria AND Activo = 1)
             THROW 50001, N'Categoría no disponible.', 1;
-        INSERT INTO Producto (IdMarca, IdCategoria, SKU, Nombre, PrecioVenta, CostoUnitario, Descripcion)
-        VALUES (@IdMarca, @IdCategoria, @SKU, @Nombre, @PrecioVenta, @CostoUnitario, @Descripcion);
+        INSERT INTO Producto (IdMarca, IdCategoria, SKU, Nombre, PrecioVenta, CostoUnitario, Descripcion, FechaRegistro)
+        VALUES (@IdMarca, @IdCategoria, @SKU, @Nombre, @PrecioVenta, @CostoUnitario, @Descripcion, ISNULL(@FechaRegistro, SYSDATETIME()));
         SET @IdProducto = SCOPE_IDENTITY();
-        INSERT INTO Inventario (IdProducto, StockMinimo) VALUES (@IdProducto, @StockMinimo);
+        INSERT INTO Inventario (IdProducto, StockMinimo, FechaActualizacion) VALUES (@IdProducto, @StockMinimo, ISNULL(@FechaRegistro, SYSDATETIME()));
         COMMIT;
     END TRY
     BEGIN CATCH
@@ -211,18 +217,20 @@ GO
 -- Cliente
 
 -- InsertarCliente
+
 CREATE PROCEDURE InsertarCliente
     @Nombre NVARCHAR(60),
     @PrimerApellido NVARCHAR(60),
     @CorreoElectronico NVARCHAR(150),
     @SegundoApellido NVARCHAR(60) = NULL,
     @Telefono VARCHAR(20) = NULL,
-    @IdCliente INT OUTPUT
+    @IdCliente INT OUTPUT,
+    @FechaRegistro DATETIME2(0) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
-    INSERT INTO Cliente (Nombre, PrimerApellido, CorreoElectronico, SegundoApellido, Telefono)
-    VALUES (@Nombre, @PrimerApellido, @CorreoElectronico, @SegundoApellido, @Telefono);
+    INSERT INTO Cliente (Nombre, PrimerApellido, CorreoElectronico, SegundoApellido, Telefono, FechaRegistro)
+    VALUES (@Nombre, @PrimerApellido, @CorreoElectronico, @SegundoApellido, @Telefono, ISNULL(@FechaRegistro, SYSDATETIME()));
     SET @IdCliente = SCOPE_IDENTITY();
 END;
 GO
@@ -417,20 +425,22 @@ END;
 GO
 
 -- InsertarPromocion
+
 CREATE PROCEDURE InsertarPromocion
     @IdProducto INT,
     @Nombre NVARCHAR(100),
     @PorcentajeDescuento DECIMAL(5,2),
     @FechaInicio DATE,
     @FechaFin DATE,
-    @Descripcion NVARCHAR(250) = NULL
+    @Descripcion NVARCHAR(250) = NULL,
+    @FechaRegistro DATETIME2(0) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
     IF NOT EXISTS (SELECT 1 FROM Producto WHERE IdProducto = @IdProducto AND Activo = 1)
         THROW 50001, N'Producto no disponible.', 1;
-    INSERT INTO Promocion (IdProducto, Nombre, PorcentajeDescuento, FechaInicio, FechaFin, Descripcion)
-    VALUES (@IdProducto, @Nombre, @PorcentajeDescuento, @FechaInicio, @FechaFin, @Descripcion);
+    INSERT INTO Promocion (IdProducto, Nombre, PorcentajeDescuento, FechaInicio, FechaFin, Descripcion, FechaRegistro)
+    VALUES (@IdProducto, @Nombre, @PorcentajeDescuento, @FechaInicio, @FechaFin, @Descripcion, ISNULL(@FechaRegistro, SYSDATETIME()));
 END;
 GO
 
@@ -635,12 +645,14 @@ GO
 -- INVENTARIO Y RESEÑAS
 
 -- RegistrarMovimientoInventario
+
 CREATE PROCEDURE RegistrarMovimientoInventario
     @IdProducto INT,
     @IdUsuario INT,
     @TipoMovimiento VARCHAR(10),
     @Cantidad INT,
-    @Motivo NVARCHAR(250)
+    @Motivo NVARCHAR(250),
+    @FechaMovimiento DATETIME2(0) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -650,11 +662,11 @@ BEGIN
         IF NOT EXISTS (SELECT 1 FROM Usuario u INNER JOIN Rol r ON u.IdRol = r.IdRol WHERE u.IdUsuario = @IdUsuario AND u.Activo = 1 AND r.Activo = 1)
             THROW 50001, N'Usuario responsable no válido.', 1;
         IF NULLIF(LTRIM(RTRIM(@Motivo)), '') IS NULL THROW 50001, N'Motivo requerido.', 1;
-        UPDATE Inventario SET StockActual = StockActual + @Cantidad, FechaActualizacion = SYSDATETIME()
+        UPDATE Inventario SET StockActual = StockActual + @Cantidad, FechaActualizacion = ISNULL(@FechaMovimiento, SYSDATETIME())
         WHERE IdProducto = @IdProducto AND StockActual + @Cantidad >= 0;
         IF @@ROWCOUNT = 0 THROW 50001, N'Inventario inexistente o stock insuficiente.', 1;
-        INSERT INTO MovimientoInventario (IdProducto, IdUsuario, TipoMovimiento, Cantidad, Motivo)
-        VALUES (@IdProducto, @IdUsuario, @TipoMovimiento, @Cantidad, @Motivo);
+        INSERT INTO MovimientoInventario (IdProducto, IdUsuario, TipoMovimiento, Cantidad, Motivo, FechaMovimiento)
+        VALUES (@IdProducto, @IdUsuario, @TipoMovimiento, @Cantidad, @Motivo, ISNULL(@FechaMovimiento, SYSDATETIME()));
         COMMIT;
     END TRY
     BEGIN CATCH
@@ -663,7 +675,6 @@ BEGIN
     END CATCH;
 END;
 GO
-
 -- ConsultarStockBajoMinimo
 CREATE PROCEDURE ConsultarStockBajoMinimo
     @IdProducto INT = NULL
@@ -723,6 +734,7 @@ END;
 GO
 
 -- InsertarUsuario
+
 CREATE PROCEDURE InsertarUsuario
     @IdRol INT,
     @Nombre NVARCHAR(60),
@@ -730,12 +742,13 @@ CREATE PROCEDURE InsertarUsuario
     @NombreUsuario NVARCHAR(128),
     @CorreoElectronico NVARCHAR(150),
     @SegundoApellido NVARCHAR(60) = NULL,
-    @IdUsuario INT OUTPUT
+    @IdUsuario INT OUTPUT,
+    @FechaRegistro DATETIME2(0) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
-    INSERT INTO Usuario (IdRol, Nombre, PrimerApellido, NombreUsuario, CorreoElectronico, SegundoApellido)
-    VALUES (@IdRol, @Nombre, @PrimerApellido, @NombreUsuario, @CorreoElectronico, @SegundoApellido);
+    INSERT INTO Usuario (IdRol, Nombre, PrimerApellido, NombreUsuario, CorreoElectronico, SegundoApellido, FechaRegistro)
+    VALUES (@IdRol, @Nombre, @PrimerApellido, @NombreUsuario, @CorreoElectronico, @SegundoApellido, ISNULL(@FechaRegistro, SYSDATETIME()));
     SET @IdUsuario = SCOPE_IDENTITY();
 END;
 GO
@@ -782,46 +795,52 @@ END;
 GO
 
 -- InsertarDireccionCliente
+
 CREATE PROCEDURE InsertarDireccionCliente
     @IdCliente INT,
     @IdDistrito INT,
     @DireccionExacta NVARCHAR(300),
-    @IdDireccionCliente INT OUTPUT
+    @IdDireccionCliente INT OUTPUT,
+    @FechaRegistro DATETIME2(0) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
-    INSERT INTO DireccionCliente (IdCliente, IdDistrito, DireccionExacta)
-    VALUES (@IdCliente, @IdDistrito, @DireccionExacta);
+    INSERT INTO DireccionCliente (IdCliente, IdDistrito, DireccionExacta, FechaRegistro)
+    VALUES (@IdCliente, @IdDistrito, @DireccionExacta, ISNULL(@FechaRegistro, SYSDATETIME()));
     SET @IdDireccionCliente = SCOPE_IDENTITY();
 END;
 GO
 
 -- InsertarImagenProducto
+
 CREATE PROCEDURE InsertarImagenProducto
     @IdProducto INT,
     @URL NVARCHAR(500),
     @Orden INT = 1,
     @TextoAlternativo NVARCHAR(200) = NULL,
-    @IdImagenProducto INT OUTPUT
+    @IdImagenProducto INT OUTPUT,
+    @FechaRegistro DATETIME2(0) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
-    INSERT INTO ImagenProducto (IdProducto, URL, Orden, TextoAlternativo)
-    VALUES (@IdProducto, @URL, @Orden, @TextoAlternativo);
+    INSERT INTO ImagenProducto (IdProducto, URL, Orden, TextoAlternativo, FechaRegistro)
+    VALUES (@IdProducto, @URL, @Orden, @TextoAlternativo, ISNULL(@FechaRegistro, SYSDATETIME()));
     SET @IdImagenProducto = SCOPE_IDENTITY();
 END;
 GO
 
 -- InsertarMetodoPago
+
 CREATE PROCEDURE InsertarMetodoPago
     @Nombre NVARCHAR(60),
     @Descripcion NVARCHAR(250) = NULL,
-    @IdMetodoPago INT OUTPUT
+    @IdMetodoPago INT OUTPUT,
+    @FechaRegistro DATETIME2(0) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
-    INSERT INTO MetodoPago (Nombre, Descripcion)
-    VALUES (@Nombre, @Descripcion);
+    INSERT INTO MetodoPago (Nombre, Descripcion, FechaRegistro)
+    VALUES (@Nombre, @Descripcion, ISNULL(@FechaRegistro, SYSDATETIME()));
     SET @IdMetodoPago = SCOPE_IDENTITY();
 END;
 GO
