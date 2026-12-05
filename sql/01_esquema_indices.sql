@@ -43,18 +43,44 @@ CREATE TABLE Usuario (
     FOREIGN KEY (IdRol) REFERENCES Rol (IdRol)
 );
 
+-- Creación de la tabla Provincia
+
+CREATE TABLE Provincia (
+    IdProvincia INT IDENTITY(1,1) PRIMARY KEY,
+    Nombre NVARCHAR(30) NOT NULL UNIQUE
+);
+
+-- Creación de la tabla Canton
+
+CREATE TABLE Canton (
+    IdCanton INT IDENTITY(1,1) PRIMARY KEY,
+    IdProvincia INT NOT NULL,
+    Nombre NVARCHAR(60) NOT NULL,
+    FOREIGN KEY (IdProvincia) REFERENCES Provincia (IdProvincia),
+    UNIQUE (IdProvincia, Nombre)
+);
+
+-- Creación de la tabla Distrito
+
+CREATE TABLE Distrito (
+    IdDistrito INT IDENTITY(1,1) PRIMARY KEY,
+    IdCanton INT NOT NULL,
+    Nombre NVARCHAR(60) NOT NULL,
+    FOREIGN KEY (IdCanton) REFERENCES Canton (IdCanton),
+    UNIQUE (IdCanton, Nombre)
+);
+
 -- Creación de la tabla DireccionCliente
 
 CREATE TABLE DireccionCliente (
     IdDireccionCliente INT IDENTITY(1,1) PRIMARY KEY,
     IdCliente INT NOT NULL,
-    Provincia NVARCHAR(30) NOT NULL,
-    Canton NVARCHAR(60) NOT NULL,
-    Distrito NVARCHAR(60) NOT NULL,
+    IdDistrito INT NOT NULL,
     DireccionExacta NVARCHAR(300) NOT NULL,
     FechaRegistro DATETIME2(0) NOT NULL DEFAULT SYSDATETIME(),
     Activo BIT NOT NULL DEFAULT 1,
     FOREIGN KEY (IdCliente) REFERENCES Cliente (IdCliente),
+    FOREIGN KEY (IdDistrito) REFERENCES Distrito (IdDistrito),
     UNIQUE (IdCliente, IdDireccionCliente)
 );
 
@@ -172,16 +198,15 @@ CREATE TABLE Pedido (
     IdCliente INT NOT NULL,
     IdDireccionCliente INT NOT NULL,
     IdEstadoPedido INT NOT NULL,
-    ProvinciaEntrega NVARCHAR(30) NOT NULL,
-    CantonEntrega NVARCHAR(60) NOT NULL,
-    DistritoEntrega NVARCHAR(60) NOT NULL,
+    IdDistritoEntrega INT NOT NULL,
     DireccionExactaEntrega NVARCHAR(300) NOT NULL,
     CostoEnvio DECIMAL(12,2) NOT NULL DEFAULT 1500 CHECK (CostoEnvio >= 0),
     TotalPedido DECIMAL(16,2) NOT NULL CHECK (TotalPedido >= 0),
     FechaPedido DATETIME2(0) NOT NULL DEFAULT SYSDATETIME(),
     FOREIGN KEY (IdCliente) REFERENCES Cliente (IdCliente),
     FOREIGN KEY (IdCliente, IdDireccionCliente) REFERENCES DireccionCliente (IdCliente, IdDireccionCliente),
-    FOREIGN KEY (IdEstadoPedido) REFERENCES EstadoPedido (IdEstadoPedido)
+    FOREIGN KEY (IdEstadoPedido) REFERENCES EstadoPedido (IdEstadoPedido),
+    FOREIGN KEY (IdDistritoEntrega) REFERENCES Distrito (IdDistrito)
 );
 
 -- Creación de la tabla DetallePedido
