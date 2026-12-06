@@ -1,184 +1,255 @@
 USE PapeleriaClick;
 GO
+
+/*
+    CARGA MASIVA DE DATOS DE PRUEBA - PAPELERIACLICK
+    -------------------------------------------------
+    Ejecuta exactamente 1,000 llamadas a procedimientos almacenados:
+      3 roles + 10 usuarios + 7 provincias + 14 cantones + 28 distritos
+      + 6 estados + 4 metodos de pago + 20 marcas + 15 categorias
+      + 250 clientes + 250 direcciones + 180 productos
+      + 180 movimientos de inventario + 33 imagenes = 1,000 llamadas.
+
+    Importante:
+    - InsertarProducto también crea una fila en Inventario internamente.
+    - El script está pensado para una base recién creada y vacía.
+    - Se utilizan sufijos únicos para SKU, usuarios y correos.
+    - Todo se ejecuta en una transacción. Si ocurre un error, se revierte.
+*/
+
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
 
--- Ejecutar una sola vez sobre la base sin datos.
 BEGIN TRY
     BEGIN TRAN;
-    IF EXISTS (SELECT 1 FROM Marca) OR EXISTS (SELECT 1 FROM Cliente) OR EXISTS (SELECT 1 FROM Rol) OR EXISTS (SELECT 1 FROM Provincia) OR EXISTS (SELECT 1 FROM EstadoPedido) OR EXISTS (SELECT 1 FROM MetodoPago)
-        THROW 51100, N'La carga requiere una base vac�a.', 1;
 
-    DECLARE @Id INT, @Rol INT, @Usuario INT, @Provincia INT, @Canton INT, @Distrito INT, @Metodo INT, @Marca INT, @Categoria INT, @Producto INT, @Cliente INT, @Direccion INT, @Pedido INT;
-    DECLARE @i INT, @j INT, @g INT, @Nombre NVARCHAR(150), @SKU VARCHAR(30), @Correo NVARCHAR(150), @Texto NVARCHAR(300), @Precio DECIMAL(12,2), @Costo DECIMAL(12,2), @Stock INT, @Fecha DATETIME2(0), @Guia VARCHAR(50);
-    DECLARE @Alta DATETIME2(0) = '20251201';
-    DECLARE @Marcas TABLE (Numero INT PRIMARY KEY, Id INT);
-    DECLARE @Categorias TABLE (Numero INT PRIMARY KEY, Id INT, Nombre NVARCHAR(100));
-    DECLARE @Productos TABLE (Numero INT PRIMARY KEY, Id INT);
-    DECLARE @Clientes TABLE (Numero INT PRIMARY KEY, Id INT, Direccion INT);
+    DECLARE
+        @i INT,
+        @IdRolAdmin INT,
+        @IdRolBodega INT,
+        @IdRolVentas INT,
+        @IdUsuario INT,
+        @IdProvincia INT,
+        @IdCanton INT,
+        @IdDistrito INT,
+        @IdEstadoPedido INT,
+        @IdMetodoPago INT,
+        @IdMarca INT,
+        @IdCategoria INT,
+        @IdCliente INT,
+        @IdDireccionCliente INT,
+        @IdProducto INT,
+        @IdImagenProducto INT;
 
-    -- Datos maestros
-    EXEC InsertarRol N'Sistema', N'Operaciones autom�ticas', @Rol OUTPUT;
-    EXEC InsertarUsuario @Rol, N'Sistema', N'Papeler�a', N'sistema', N'sistema@example.invalid', @IdUsuario=@Usuario OUTPUT, @FechaRegistro=@Alta;
-    EXEC InsertarProvincia N'Heredia', @Provincia OUTPUT;
-    EXEC InsertarCanton @Provincia, N'Heredia', @Canton OUTPUT;
-    EXEC InsertarDistrito @Canton, N'Heredia', @Distrito OUTPUT;
-    EXEC InsertarMetodoPago N'Tarjeta de cr�dito', @IdMetodoPago=@Metodo OUTPUT, @FechaRegistro=@Alta;
-    EXEC InsertarEstadoPedido 1, N'Pendiente', N'Estado Pendiente del pedido';
-    EXEC InsertarEstadoPedido 2, N'Confirmado', N'Estado Confirmado del pedido';
-    EXEC InsertarEstadoPedido 3, N'En preparaci�n', N'Estado En preparaci�n del pedido';
-    EXEC InsertarEstadoPedido 4, N'Enviado', N'Estado Enviado del pedido';
-    EXEC InsertarEstadoPedido 5, N'Entregado', N'Estado Entregado del pedido';
-    EXEC InsertarEstadoPedido 6, N'Cancelado', N'Estado Cancelado del pedido';
+    DECLARE @Usuarios TABLE (Numero INT PRIMARY KEY, IdUsuario INT NOT NULL);
+    DECLARE @Distritos TABLE (Numero INT PRIMARY KEY, IdDistrito INT NOT NULL);
+    DECLARE @Marcas TABLE (Numero INT PRIMARY KEY, IdMarca INT NOT NULL);
+    DECLARE @Categorias TABLE (Numero INT PRIMARY KEY, IdCategoria INT NOT NULL);
+    DECLARE @Clientes TABLE (Numero INT PRIMARY KEY, IdCliente INT NOT NULL);
+    DECLARE @Productos TABLE (Numero INT PRIMARY KEY, IdProducto INT NOT NULL);
 
-    -- Marcas y categor�as
-    EXEC InsertarMarca N'Marca 01', @IdMarca=@Id OUTPUT, @FechaRegistro=@Alta;
-    INSERT INTO @Marcas VALUES (1, @Id);
-    EXEC InsertarCategoria N'Cuadernos', @IdCategoria=@Id OUTPUT, @FechaRegistro=@Alta;
-    INSERT INTO @Categorias VALUES (1, @Id, N'Cuadernos');
-    EXEC InsertarMarca N'Marca 02', @IdMarca=@Id OUTPUT, @FechaRegistro=@Alta;
-    INSERT INTO @Marcas VALUES (2, @Id);
-    EXEC InsertarCategoria N'L�pices', @IdCategoria=@Id OUTPUT, @FechaRegistro=@Alta;
-    INSERT INTO @Categorias VALUES (2, @Id, N'L�pices');
-    EXEC InsertarMarca N'Marca 03', @IdMarca=@Id OUTPUT, @FechaRegistro=@Alta;
-    INSERT INTO @Marcas VALUES (3, @Id);
-    EXEC InsertarCategoria N'Bol�grafos', @IdCategoria=@Id OUTPUT, @FechaRegistro=@Alta;
-    INSERT INTO @Categorias VALUES (3, @Id, N'Bol�grafos');
-    EXEC InsertarMarca N'Marca 04', @IdMarca=@Id OUTPUT, @FechaRegistro=@Alta;
-    INSERT INTO @Marcas VALUES (4, @Id);
-    EXEC InsertarCategoria N'Marcadores', @IdCategoria=@Id OUTPUT, @FechaRegistro=@Alta;
-    INSERT INTO @Categorias VALUES (4, @Id, N'Marcadores');
-    EXEC InsertarMarca N'Marca 05', @IdMarca=@Id OUTPUT, @FechaRegistro=@Alta;
-    INSERT INTO @Marcas VALUES (5, @Id);
-    EXEC InsertarCategoria N'Papel', @IdCategoria=@Id OUTPUT, @FechaRegistro=@Alta;
-    INSERT INTO @Categorias VALUES (5, @Id, N'Papel');
-    EXEC InsertarMarca N'Marca 06', @IdMarca=@Id OUTPUT, @FechaRegistro=@Alta;
-    INSERT INTO @Marcas VALUES (6, @Id);
-    EXEC InsertarCategoria N'Carpetas', @IdCategoria=@Id OUTPUT, @FechaRegistro=@Alta;
-    INSERT INTO @Categorias VALUES (6, @Id, N'Carpetas');
-    EXEC InsertarMarca N'Marca 07', @IdMarca=@Id OUTPUT, @FechaRegistro=@Alta;
-    INSERT INTO @Marcas VALUES (7, @Id);
-    EXEC InsertarCategoria N'Pegamento', @IdCategoria=@Id OUTPUT, @FechaRegistro=@Alta;
-    INSERT INTO @Categorias VALUES (7, @Id, N'Pegamento');
-    EXEC InsertarMarca N'Marca 08', @IdMarca=@Id OUTPUT, @FechaRegistro=@Alta;
-    INSERT INTO @Marcas VALUES (8, @Id);
-    EXEC InsertarCategoria N'Tijeras', @IdCategoria=@Id OUTPUT, @FechaRegistro=@Alta;
-    INSERT INTO @Categorias VALUES (8, @Id, N'Tijeras');
-    EXEC InsertarMarca N'Marca 09', @IdMarca=@Id OUTPUT, @FechaRegistro=@Alta;
-    INSERT INTO @Marcas VALUES (9, @Id);
-    EXEC InsertarCategoria N'Reglas', @IdCategoria=@Id OUTPUT, @FechaRegistro=@Alta;
-    INSERT INTO @Categorias VALUES (9, @Id, N'Reglas');
-    EXEC InsertarMarca N'Marca 10', @IdMarca=@Id OUTPUT, @FechaRegistro=@Alta;
-    INSERT INTO @Marcas VALUES (10, @Id);
-    EXEC InsertarCategoria N'Borradores', @IdCategoria=@Id OUTPUT, @FechaRegistro=@Alta;
-    INSERT INTO @Categorias VALUES (10, @Id, N'Borradores');
+    /* 1) ROLES: 3 */
+    EXEC InsertarRol N'Administrador', N'Administración general del sistema', @IdRolAdmin OUTPUT;
+    EXEC InsertarRol N'Bodega', N'Control de inventario y despacho', @IdRolBodega OUTPUT;
+    EXEC InsertarRol N'Ventas', N'Atención de clientes y pedidos', @IdRolVentas OUTPUT;
 
-    -- Productos e inventario inicial
-    SET @i=1;
-    WHILE @i<=50
+    /* 2) USUARIOS: 10 */
+    SET @i = 1;
+    WHILE @i <= 10
     BEGIN
-        SET @g=(@i-1)%10+1;
-        SELECT @Marca=Id FROM @Marcas WHERE Numero=@g;
-        SELECT @Categoria=Id, @Nombre=Nombre FROM @Categorias WHERE Numero=@g;
-        SET @SKU='P'+RIGHT('000'+CAST(@i AS VARCHAR(3)),3);
-        SET @Nombre=@Nombre+N' / modelo '+CAST(@i AS NVARCHAR(3));
-        SET @Precio=1000+@i*100;
-        SET @Costo=600+@i*50;
-        EXEC InsertarProducto @Marca,@Categoria,@SKU,@Nombre,@Precio,@Costo,@StockMinimo=5,@IdProducto=@Producto OUTPUT,@FechaRegistro=@Alta;
-        INSERT INTO @Productos VALUES (@i,@Producto);
-        SET @Texto=N'https://example.invalid/'+@SKU+N'.jpg';
-        EXEC InsertarImagenProducto @Producto,@Texto,@IdImagenProducto=@Id OUTPUT,@FechaRegistro=@Alta;
-        SET @Stock=CASE @i WHEN 48 THEN 1 WHEN 49 THEN 0 WHEN 50 THEN 2 ELSE 100 END;
-        IF @Stock>0 EXEC RegistrarMovimientoInventario @Producto,@Usuario,'Entrada',@Stock,N'Carga inicial',@FechaMovimiento=@Alta;
-        SET @i=@i+1;
+        DECLARE @RolUsuario INT = CASE WHEN @i <= 2 THEN @IdRolAdmin WHEN @i <= 6 THEN @IdRolBodega ELSE @IdRolVentas END;
+        EXEC InsertarUsuario
+            @IdRol = @RolUsuario,
+            @Nombre = CONCAT(N'Usuario', @i),
+            @PrimerApellido = CONCAT(N'Apellido', @i),
+            @NombreUsuario = CONCAT(N'usuario', RIGHT('00' + CAST(@i AS VARCHAR(2)), 2)),
+            @CorreoElectronico = CONCAT(N'usuario', RIGHT('00' + CAST(@i AS VARCHAR(2)), 2), N'@papeleriaclick.cr'),
+            @SegundoApellido = N'Pruebas',
+            @IdUsuario = @IdUsuario OUTPUT;
+        INSERT INTO @Usuarios VALUES (@i, @IdUsuario);
+        SET @i += 1;
     END;
 
-    -- Promociones
-    SELECT @Producto=Id FROM @Productos WHERE Numero=1;
-    EXEC InsertarPromocion @Producto,N'Promoci�n 1',10,'20260101','20991231',@FechaRegistro=@Alta;
-    SELECT @Producto=Id FROM @Productos WHERE Numero=1;
-    EXEC InsertarPromocion @Producto,N'Promoci�n 2',5,'20260101','20260131',@FechaRegistro=@Alta;
-    SELECT @Producto=Id FROM @Productos WHERE Numero=2;
-    EXEC InsertarPromocion @Producto,N'Promoci�n 3',15,'20250101','20251231',@FechaRegistro=@Alta;
-    SELECT @Producto=Id FROM @Productos WHERE Numero=18;
-    EXEC InsertarPromocion @Producto,N'Promoci�n 4',20,'20260101','20261231',@FechaRegistro=@Alta;
-    SELECT @Producto=Id FROM @Productos WHERE Numero=19;
-    EXEC InsertarPromocion @Producto,N'Promoci�n 5',25,'20260101','20261231',@FechaRegistro=@Alta;
+    /* 3) PROVINCIAS: 7; CANTONES: 14; DISTRITOS: 28 */
+    DECLARE @Provincias TABLE (Numero INT PRIMARY KEY, Nombre NVARCHAR(30));
+    INSERT INTO @Provincias VALUES
+      (1,N'San José'),(2,N'Alajuela'),(3,N'Cartago'),(4,N'Heredia'),
+      (5,N'Guanacaste'),(6,N'Puntarenas'),(7,N'Limón');
 
-    -- Clientes y direcciones
-    SET @i=1;
-    WHILE @i<=20
+    SET @i = 1;
+    WHILE @i <= 7
     BEGIN
-        SET @Nombre=N'Cliente '+RIGHT('00'+CAST(@i AS VARCHAR(2)),2);
-        SET @Correo=N'cliente'+CAST(@i AS NVARCHAR(2))+N'@example.invalid';
-        EXEC InsertarCliente @Nombre,N'Prueba',@Correo,@IdCliente=@Cliente OUTPUT,@FechaRegistro=@Alta;
-        SET @Texto=N'Direcci�n ficticia '+CAST(@i AS NVARCHAR(2));
-        EXEC InsertarDireccionCliente @Cliente,@Distrito,@Texto,@Direccion OUTPUT,@FechaRegistro=@Alta;
-        INSERT INTO @Clientes VALUES (@i,@Cliente,@Direccion);
-        SET @i=@i+1;
-    END;
+        DECLARE @NombreProvincia NVARCHAR(30);
+        SELECT @NombreProvincia = Nombre FROM @Provincias WHERE Numero = @i;
+        EXEC InsertarProvincia @NombreProvincia, @IdProvincia OUTPUT;
 
-    -- Compras y seguimiento: enero, febrero y abril de 2026
-    SET @j=1;
-    WHILE @j<=2
-    BEGIN
-        SET @i=1;
-        WHILE @i<=15
+        DECLARE @j INT = 1;
+        WHILE @j <= 2
         BEGIN
-            SELECT @Cliente=Id,@Direccion=Direccion FROM @Clientes WHERE Numero=@i;
-            SET @Fecha=DATEFROMPARTS(2026,CASE WHEN @j=1 THEN 1 WHEN @i<=10 THEN 2 ELSE 4 END,@i);
-            SELECT @Producto=Id FROM @Productos WHERE Numero=1;
-            EXEC AgregarLineaCarrito @Cliente,@Producto,2;
-            SELECT @Producto=Id FROM @Productos WHERE Numero=2;
-            EXEC AgregarLineaCarrito @Cliente,@Producto,1;
-            SELECT @Producto=Id FROM @Productos WHERE Numero=@i+2;
-            EXEC AgregarLineaCarrito @Cliente,@Producto,1;
-            EXEC RealizarCompra @Cliente,@Direccion,@Metodo,@Usuario,@Pedido OUTPUT,@Fecha;
-            EXEC CambiarEstadoPedido @Pedido,3,@Usuario,@FechaCambio=@Fecha;
-            SET @Guia='GUIA-'+CAST(@Pedido AS VARCHAR(20));
-            EXEC CambiarEstadoPedido @Pedido,4,@Usuario,@NumeroGuia=@Guia,@Transportista=N'Transporte ficticio',@FechaCambio=@Fecha;
-            EXEC CambiarEstadoPedido @Pedido,5,@Usuario,@FechaCambio=@Fecha;
-            IF @j=1
+            EXEC InsertarCanton @IdProvincia, CONCAT(N'Cantón ', @i, N'-', @j), @IdCanton OUTPUT;
+
+            DECLARE @k INT = 1;
+            WHILE @k <= 2
             BEGIN
-                SELECT @Producto=Id FROM @Productos WHERE Numero=1;
-                EXEC InsertarResena @Cliente,@Producto,5,N'Producto de prueba';
-                IF @i<=5
-                BEGIN
-                    SELECT @Producto=Id FROM @Productos WHERE Numero=2;
-                    EXEC InsertarResena @Cliente,@Producto,4,N'Producto de prueba';
-                END;
+                EXEC InsertarDistrito @IdCanton, CONCAT(N'Distrito ', @i, N'-', @j, N'-', @k), @IdDistrito OUTPUT;
+                INSERT INTO @Distritos VALUES (((@i - 1) * 4) + ((@j - 1) * 2) + @k, @IdDistrito);
+                SET @k += 1;
             END;
-            SET @i=@i+1;
+            SET @j += 1;
         END;
-        SET @j=@j+1;
+        SET @i += 1;
     END;
+
+    /* 4) ESTADOS DE PEDIDO: 6 */
+    EXEC InsertarEstadoPedido 1, N'Confirmado', N'Pedido confirmado';
+    EXEC InsertarEstadoPedido 2, N'En preparación', N'Pedido en preparación';
+    EXEC InsertarEstadoPedido 3, N'Preparado', N'Pedido listo para envío';
+    EXEC InsertarEstadoPedido 4, N'Enviado', N'Pedido entregado al transportista';
+    EXEC InsertarEstadoPedido 5, N'Entregado', N'Pedido entregado al cliente';
+    EXEC InsertarEstadoPedido 6, N'Cancelado', N'Pedido cancelado';
+
+    /* 5) MÉTODOS DE PAGO: 4 */
+    EXEC InsertarMetodoPago N'Tarjeta', N'Tarjeta de crédito o débito', @IdMetodoPago OUTPUT;
+    EXEC InsertarMetodoPago N'SINPE Móvil', N'Pago mediante SINPE Móvil', @IdMetodoPago OUTPUT;
+    EXEC InsertarMetodoPago N'Transferencia', N'Transferencia bancaria', @IdMetodoPago OUTPUT;
+    EXEC InsertarMetodoPago N'Efectivo', N'Pago en efectivo contra entrega', @IdMetodoPago OUTPUT;
+
+    /* 6) MARCAS: 20 */
+    SET @i = 1;
+    WHILE @i <= 20
+    BEGIN
+        EXEC InsertarMarca
+            @Nombre = CONCAT(N'Marca ', RIGHT('00' + CAST(@i AS VARCHAR(2)), 2)),
+            @Descripcion = CONCAT(N'Marca de prueba número ', @i),
+            @IdMarca = @IdMarca OUTPUT;
+        INSERT INTO @Marcas VALUES (@i, @IdMarca);
+        SET @i += 1;
+    END;
+
+    /* 7) CATEGORÍAS: 15 */
+    SET @i = 1;
+    WHILE @i <= 15
+    BEGIN
+        EXEC InsertarCategoria
+            @Nombre = CONCAT(N'Categoría ', RIGHT('00' + CAST(@i AS VARCHAR(2)), 2)),
+            @Descripcion = CONCAT(N'Categoría de prueba número ', @i),
+            @IdCategoria = @IdCategoria OUTPUT;
+        INSERT INTO @Categorias VALUES (@i, @IdCategoria);
+        SET @i += 1;
+    END;
+
+    /* 8) CLIENTES: 250 */
+    SET @i = 1;
+    WHILE @i <= 250
+    BEGIN
+        EXEC InsertarCliente
+            @Nombre = CONCAT(N'Cliente', @i),
+            @PrimerApellido = CONCAT(N'Apellido', ((@i - 1) % 40) + 1),
+            @CorreoElectronico = CONCAT(N'cliente', RIGHT('0000' + CAST(@i AS VARCHAR(4)), 4), N'@correo.cr'),
+            @SegundoApellido = CONCAT(N'Segundo', ((@i - 1) % 30) + 1),
+            @Telefono = CONCAT('8', RIGHT('0000000' + CAST(1000000 + @i AS VARCHAR(7)), 7)),
+            @IdCliente = @IdCliente OUTPUT;
+        INSERT INTO @Clientes VALUES (@i, @IdCliente);
+        SET @i += 1;
+    END;
+
+    /* 9) DIRECCIONES: 250, una por cliente */
+    SET @i = 1;
+    WHILE @i <= 250
+    BEGIN
+        SELECT @IdCliente = IdCliente FROM @Clientes WHERE Numero = @i;
+        SELECT @IdDistrito = IdDistrito FROM @Distritos WHERE Numero = ((@i - 1) % 28) + 1;
+
+        EXEC InsertarDireccionCliente
+            @IdCliente = @IdCliente,
+            @IdDistrito = @IdDistrito,
+            @DireccionExacta = CONCAT(N'Casa ', @i, N', 100 metros norte de la escuela, datos de prueba'),
+            @IdDireccionCliente = @IdDireccionCliente OUTPUT;
+        SET @i += 1;
+    END;
+
+    /* 10) PRODUCTOS: 180. InsertarProducto crea también su Inventario. */
+    SET @i = 1;
+    WHILE @i <= 180
+    BEGIN
+        SELECT @IdMarca = IdMarca FROM @Marcas WHERE Numero = ((@i - 1) % 20) + 1;
+        SELECT @IdCategoria = IdCategoria FROM @Categorias WHERE Numero = ((@i - 1) % 15) + 1;
+
+        EXEC InsertarProducto
+            @IdMarca = @IdMarca,
+            @IdCategoria = @IdCategoria,
+            @SKU = CONCAT('SKU-', RIGHT('0000' + CAST(@i AS VARCHAR(4)), 4)),
+            @Nombre = CONCAT(N'Producto de papelería ', RIGHT('0000' + CAST(@i AS VARCHAR(4)), 4)),
+            @PrecioVenta = CAST(500 + ((@i * 137) % 14500) AS DECIMAL(12,2)),
+            @CostoUnitario = CAST(250 + ((@i * 83) % 7000) AS DECIMAL(12,2)),
+            @Descripcion = CONCAT(N'Producto generado para pruebas. Registro ', @i),
+            @StockMinimo = 5 + (@i % 16),
+            @IdProducto = @IdProducto OUTPUT;
+        INSERT INTO @Productos VALUES (@i, @IdProducto);
+        SET @i += 1;
+    END;
+
+    /* 11) MOVIMIENTOS DE INVENTARIO: 180, uno por producto */
+    SELECT @IdUsuario = IdUsuario FROM @Usuarios WHERE Numero = 3;
+    SET @i = 1;
+    WHILE @i <= 180
+    BEGIN
+        SELECT @IdProducto = IdProducto FROM @Productos WHERE Numero = @i;
+        EXEC RegistrarMovimientoInventario
+            @IdProducto = @IdProducto,
+            @IdUsuario = @IdUsuario,
+            @TipoMovimiento = 'Entrada',
+            @Cantidad = 20 + ((@i * 7) % 181),
+            @Motivo = N'Carga inicial de datos de prueba';
+        SET @i += 1;
+    END;
+
+    /* 12) IMÁGENES: 33 */
+    SET @i = 1;
+    WHILE @i <= 33
+    BEGIN
+        SELECT @IdProducto = IdProducto FROM @Productos WHERE Numero = @i;
+        EXEC InsertarImagenProducto
+            @IdProducto = @IdProducto,
+            @URL = CONCAT(N'https://ejemplo.local/productos/', RIGHT('0000' + CAST(@i AS VARCHAR(4)), 4), N'.jpg'),
+            @Orden = 1,
+            @TextoAlternativo = CONCAT(N'Imagen del producto ', @i),
+            @IdImagenProducto = @IdImagenProducto OUTPUT;
+        SET @i += 1;
+    END;
+
     COMMIT;
+
+    PRINT N'Carga completada correctamente: 1,000 llamadas a procedimientos almacenados.';
+
+    /* Verificación de las filas principales generadas */
+    SELECT N'Rol' AS Tabla, COUNT(*) AS Cantidad FROM Rol
+    UNION ALL SELECT N'Usuario', COUNT(*) FROM Usuario
+    UNION ALL SELECT N'Provincia', COUNT(*) FROM Provincia
+    UNION ALL SELECT N'Canton', COUNT(*) FROM Canton
+    UNION ALL SELECT N'Distrito', COUNT(*) FROM Distrito
+    UNION ALL SELECT N'EstadoPedido', COUNT(*) FROM EstadoPedido
+    UNION ALL SELECT N'MetodoPago', COUNT(*) FROM MetodoPago
+    UNION ALL SELECT N'Marca', COUNT(*) FROM Marca
+    UNION ALL SELECT N'Categoria', COUNT(*) FROM Categoria
+    UNION ALL SELECT N'Cliente', COUNT(*) FROM Cliente
+    UNION ALL SELECT N'DireccionCliente', COUNT(*) FROM DireccionCliente
+    UNION ALL SELECT N'Producto', COUNT(*) FROM Producto
+    UNION ALL SELECT N'Inventario', COUNT(*) FROM Inventario
+    UNION ALL SELECT N'MovimientoInventario', COUNT(*) FROM MovimientoInventario
+    UNION ALL SELECT N'ImagenProducto', COUNT(*) FROM ImagenProducto;
+
+    SELECT TOP (20) * FROM vw_CatalogoProductos ORDER BY IdProducto;
 END TRY
 BEGIN CATCH
-    IF @@TRANCOUNT>0 ROLLBACK;
+    IF @@TRANCOUNT > 0 ROLLBACK;
+
+    SELECT
+        ERROR_NUMBER() AS NumeroError,
+        ERROR_LINE() AS LineaError,
+        ERROR_PROCEDURE() AS Procedimiento,
+        ERROR_MESSAGE() AS MensajeError;
+
     THROW;
 END CATCH;
 GO
-
-
-
-USE PapeleriaClick;
-GO
-
-SELECT 'Marca' AS Tabla, COUNT(*) AS Cantidad FROM Marca
-UNION ALL
-SELECT 'Categoria', COUNT(*) FROM Categoria
-UNION ALL
-SELECT 'Producto', COUNT(*) FROM Producto
-UNION ALL
-SELECT 'Cliente', COUNT(*) FROM Cliente
-UNION ALL
-SELECT 'Pedido', COUNT(*) FROM Pedido
-UNION ALL
-SELECT 'DetallePedido', COUNT(*) FROM DetallePedido
-UNION ALL
-SELECT 'Promocion', COUNT(*) FROM Promocion
-UNION ALL
-SELECT 'Resena', COUNT(*) FROM Resena
-UNION ALL
-SELECT 'MovimientoInventario', COUNT(*) FROM MovimientoInventario;
