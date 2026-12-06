@@ -476,7 +476,8 @@ BEGIN
         IF NOT EXISTS (SELECT 1 FROM Usuario u INNER JOIN Rol r ON u.IdRol = r.IdRol WHERE u.IdUsuario = @IdUsuario AND u.Activo = 1 AND r.Activo = 1)
             THROW 50001, N'Usuario responsable no válido.', 1;
         SET @FechaPedido = ISNULL(@FechaPedido, SYSDATETIME());
-        IF @FechaPedido > SYSDATETIME() THROW 50001, N'Fecha futura no válida.', 1;
+        IF @FechaPedido > CAST(SYSDATETIME() AS DATETIME2(0))
+            THROW 50001, N'Fecha futura no válida.', 1;
         DECLARE @IdDistrito INT, @Direccion NVARCHAR(300), @Total DECIMAL(16,2);
         SELECT @IdDistrito = IdDistrito, @Direccion = DireccionExacta
         FROM DireccionCliente WITH (UPDLOCK, HOLDLOCK)
