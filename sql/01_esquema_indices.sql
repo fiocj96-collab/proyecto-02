@@ -339,3 +339,23 @@ SELECT TABLE_NAME AS NombreTabla
 FROM INFORMATION_SCHEMA.TABLES
 WHERE TABLE_TYPE = 'BASE TABLE'
 ORDER BY TABLE_NAME;
+
+
+
+-- Índices
+
+USE PapeleriaClick;
+GO
+
+CREATE NONCLUSTERED INDEX IX_Producto_Categoria_Activo
+ON Producto (IdCategoria, Activo);
+
+CREATE NONCLUSTERED INDEX IX_Pedido_Fecha
+ON Pedido (FechaPedido);
+
+CREATE NONCLUSTERED INDEX IX_Pedido_Cliente
+ON Pedido (IdCliente);
+
+CREATE NONCLUSTERED INDEX IX_DetallePedido_Producto
+ON DetallePedido (IdProducto);
+GO
