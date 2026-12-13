@@ -4,6 +4,12 @@ Proyecto II — Análisis de un comercio electrónico con SQL Server, BA_1002 In
 
 Base de datos de un comercio electrónico de artículos escolares y de oficina. Las operaciones y consultas de negocio se realizan mediante procedimientos almacenados en SQL Server.
 
+Integrantes:
+Miguel Arrieta
+Fiorella Calderón
+Dilan Chavarría
+Luis Diego Fonseca
+
 ## 1. Requisitos
 
 - SQL Server y SQL Server Management Studio (SSMS).
