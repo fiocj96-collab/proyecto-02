@@ -1,6 +1,6 @@
 # PapeleríaClick
 
-Proyecto II — Introducción al Análisis de Datos, Maestría en Business Analytics, Tecnológico de Costa Rica, 2026.
+Proyecto II — Análisis de un comercio electrónico con SQL Server, BA_1002 Introducción a la Administración de Datos, Tecnológico de Costa Rica, 2026.
 
 Base de datos de un comercio electrónico de artículos escolares y de oficina. Las operaciones y consultas de negocio se realizan mediante procedimientos almacenados en SQL Server.
 
