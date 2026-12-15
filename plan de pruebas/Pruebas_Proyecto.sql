@@ -182,6 +182,7 @@ GO
 -- T3: Transición inválida, cancelación de pedido 31, re-cancelación e historial
 SELECT IdPedido, IdEstadoPedido, TotalPedido FROM Pedido WHERE IdPedido = 31;
 SELECT IdProducto, StockActual FROM Inventario WHERE IdProducto = 50;
+SELECT IdPedido, IdMetodoPago, MontoPago, FechaPago, Revertido, FechaReversion FROM Pago WHERE IdPedido = 31
 
 -- 1. Intento de transición inválida (ej. pasar directo de Confirmado [2] a Entregado [5])
 BEGIN TRY
@@ -205,6 +206,7 @@ SELECT IdPedido, IdEstadoPedido FROM Pedido WHERE IdPedido = 31;
 SELECT IdProducto, StockActual FROM Inventario WHERE IdProducto = 50;
 SELECT * FROM HistorialEstadoPedido WHERE IdPedido = 31 ORDER BY IdHistorialEstadoPedido;
 SELECT * FROM MovimientoInventario WHERE IdPedido = 31 ORDER BY IdMovimientoInventario;
+SELECT IdPedido, IdMetodoPago, MontoPago, FechaPago, Revertido, FechaReversion FROM Pago WHERE IdPedido = 31
 
 -- 3. Segunda cancelación sobre el mismo pedido 31 (debe fallar)
 BEGIN TRY
@@ -217,6 +219,8 @@ BEGIN CATCH
     SELECT ERROR_NUMBER() AS ErrorNum_DobleCancel, ERROR_MESSAGE() AS ErrorMsg_DobleCancel;
 END CATCH;
 GO
+
+SELECT IdPedido, IdMetodoPago, MontoPago, FechaPago, Revertido, FechaReversion FROM Pago WHERE IdPedido = 31
 
 -- Verificación rápida de cierre de T3
 SELECT IdPedido, IdEstadoPedido FROM Pedido WHERE IdPedido = 31;
